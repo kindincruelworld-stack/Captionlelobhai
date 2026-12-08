@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CaptionCraft AI — 100% Free Kinetic Video Caption Generator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Courier+Prime:wght@700&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800;900&family=Poppins:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">CC</div>
+      <div>
+        <h1>CaptionCraft <span>AI</span></h1>
+        <p class="subtitle">100% Free Browser-Based Kinetic Captions • Zero API Cost</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btnLoadDemo" class="btn btn-secondary" title="Load a sample video with demo captions">
+        ▶ Try Sample Demo
+      </button>
+      <label for="videoInput" class="btn btn-secondary">
+        📁 Upload Video
+      </label>
+      <input type="file" id="videoInput" accept="video/*,audio/*" hidden />
+      <button id="btnExport" class="btn btn-primary" disabled>
+        ⬇ Export MP4
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Sidebar: AI Transcription & Word Editor -->
+    <aside class="panel panel-left">
+      <div class="panel-tabs">
+        <button class="tab-btn active" data-tab="tab-ai">✨ Auto AI Captions</button>
+        <button class="tab-btn" data-tab="tab-script">📝 Paste Script</button>
+      </div>
+
+      <!-- Tab 1: Free In-Browser Whisper AI -->
+      <div id="tab-ai" class="tab-content active">
+        <div class="card">
+          <label class="field-label" for="whisperModel">Free Browser AI Model</label>
+          <select id="whisperModel" class="select-input">
+            <option value="Xenova/whisper-tiny">Whisper Tiny (~40 MB • Fastest • Multilingual)</option>
+            <option value="Xenova/whisper-tiny.en">Whisper Tiny English (~40 MB • Fast EN)</option>
+            <option value="Xenova/whisper-base">Whisper Base (~75 MB • Higher Accuracy)</option>
+          </select>
+          <p class="hint">
+            Runs 100% locally in your browser via WebAssembly. First run caches the model; future runs are instant &amp; unlimited.
+          </p>
+          <button id="btnTranscribe" class="btn btn-accent full-width" disabled>
+            ⚡ Generate Word-Level Captions
+          </button>
+
+          <div id="aiProgressBox" class="progress-box hidden">
+            <div class="progress-header">
+              <span id="aiStatusText">Initializing AI...</span>
+              <span id="aiPercentText">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="aiProgressFill" class="progress-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Instant Script / Hinglish / Manual Timing -->
+      <div id="tab-script" class="tab-content">
+        <div class="card">
+          <label class="field-label" for="scriptInput">Paste Lyrics or Voiceover Script</label>
+          <textarea id="scriptInput" class="textarea-input" rows="5" placeholder="Paste your exact spoken text or Hinglish lyrics here and click Sync to Video..."></textarea>
+          <button id="btnSyncScript" class="btn btn-accent full-width" disabled>
+            ⏱ Auto-Sync Script to Video Length
+          </button>
+          <p class="hint">
+            Great for Hinglish Reels, song lyrics, or instant testing without downloading the AI model.
+          </p>
+        </div>
+      </div>
+
+      <!-- Word-Level Interactive Editor -->
+      <div class="transcript-section">
+        <div class="section-header">
+          <h3>Word Timeline Editor</h3>
+          <span id="wordCountBadge" class="badge">0 words</span>
+        </div>
+        <p class="hint small">Click any word to jump, edit spelling, or toggle highlight ⭐.</p>
+        <div id="wordEditorList" class="word-list">
+          <div class="empty-state">Upload a video or click <strong>Try Sample Demo</strong> to start editing words.</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Stage: Video + Real-Time Canvas Preview -->
+    <section class="stage-area">
+      <div class="canvas-wrapper" id="canvasWrapper">
+        <div id="dropZone" class="drop-zone">
+          <div class="drop-icon">🎬</div>
+          <h2>Drop your Reel, Short, or Video here</h2>
+          <p>Supports MP4, MOV, WebM • Processed locally on your device</p>
+          <div class="drop-buttons">
+            <label for="videoInput" class="btn btn-primary">Choose Video File</label>
+            <button id="btnDropDemo" class="btn btn-secondary">Load Demo Project</button>
+          </div>
+        </div>
+        <canvas id="previewCanvas" class="hidden"></canvas>
+        <video id="sourceVideo" playsinline crossorigin="anonymous" hidden></video>
+      </div>
+
+      <!-- Playback Scrubber Bar -->
+      <div class="player-controls">
+        <button id="btnPlayPause" class="icon-btn" disabled title="Play / Pause (Space)">▶</button>
+        <span id="timeDisplay" class="time-display">00:00.0 / 00:00.0</span>
+        <input type="range" id="timelineSlider" class="timeline-slider" min="0" max="100" step="0.01" value="0" disabled />
+        <button id="btnMute" class="icon-btn" disabled title="Mute / Unmute">🔊</button>
+      </div>
+    </section>
+
+    <!-- Right Sidebar: Kinetic Styles & Customization -->
+    <aside class="panel panel-right">
+      <div class="section-header">
+        <h3>Caption Presets</h3>
+        <span class="badge accent">6 Viral Styles</span>
+      </div>
+
+      <div id="presetGrid" class="preset-grid">
+        <!-- Populated dynamically by js/app.js -->
+      </div>
+
+      <div class="controls-group">
+        <h3>Typography &amp; Layout</h3>
+
+        <div class="control-row">
+          <label for="fontFamilySelect">Font Family</label>
+          <select id="fontFamilySelect" class="select-input">
+            <option value="'Montserrat', sans-serif">Montserrat Black (Viral)</option>
+            <option value="'Anton', sans-serif">Anton Condensed</option>
+            <option value="'Bebas Neue', sans-serif">Bebas Neue</option>
+            <option value="'Poppins', sans-serif">Poppins ExtraBold</option>
+            <option value="'Courier Prime', monospace">Courier Typewriter</option>
+            <option value="'Inter', sans-serif">Inter Clean</option>
+          </select>
+        </div>
+
+        <div class="control-row">
+          <div class="label-split">
+            <label for="fontSizeSlider">Font Size</label>
+            <span id="fontSizeVal">64 px</span>
+          </div>
+          <input type="range" id="fontSizeSlider" min="32" max="110" value="64" />
+        </div>
+
+        <div class="control-row">
+          <div class="label-split">
+            <label for="posYSlider">Vertical Position (Y)</label>
+            <span id="posYVal">75%</span>
+          </div>
+          <input type="range" id="posYSlider" min="15" max="92" value="75" />
+        </div>
+
+        <div class="control-row">
+          <div class="label-split">
+            <label for="wordsPerLineSlider">Words Per Phrase</label>
+            <span id="wordsPerLineVal">3 words</span>
+          </div>
+          <input type="range" id="wordsPerLineSlider" min="1" max="6" value="3" />
+        </div>
+
+        <div class="color-grid">
+          <div class="color-item">
+            <label for="primaryColorInput">Base Text</label>
+            <input type="color" id="primaryColorInput" value="#FFFFFF" />
+          </div>
+          <div class="color-item">
+            <label for="highlightColorInput">Active Word</label>
+            <input type="color" id="highlightColorInput" value="#FFE600" />
+          </div>
+          <div class="color-item">
+            <label for="strokeColorInput">Outline / Pill</label>
+            <input type="color" id="strokeColorInput" value="#000000" />
+          </div>
+        </div>
+
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <span>ALL CAPS Text</span>
+            <input type="checkbox" id="uppercaseToggle" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Active Word Pop Bounce</span>
+            <input type="checkbox" id="bounceToggle" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Heavy Drop Shadow</span>
+            <input type="checkbox" id="shadowToggle" checked />
+          </label>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Export Modal -->
+  <div id="exportModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>🎬 Rendering Captioned Video</h3>
+      <p id="exportStatusText">Preparing WebCodecs hardware encoder...</p>
+      <div class="progress-track large">
+        <div id="exportProgressFill" class="progress-fill"></div>
+      </div>
+      <div class="modal-footer">
+        <span id="exportPercentText">0%</span>
+        <button id="btnCancelExport" class="btn btn-secondary">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
